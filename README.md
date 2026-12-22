@@ -8,6 +8,18 @@
   An offline machine learning study app for Windows and Linux. Follow four course libraries, watch downloaded lectures, open Jupyter labs, and track progress on your computer.
 </p>
 
+## Screenshots
+
+![Week 1 of Advanced Learning Algorithms open in the course map](docs/screenshots/course-map.png)
+
+| MIT 6.S191 lecture | Andrew Ng lecture |
+| --- | --- |
+| ![MIT 6.S191 lecture in MLP’s built-in video player](docs/screenshots/video-player.png) | ![Andrew Ng’s Decision Boundary lecture in MLP’s built-in player](docs/screenshots/andrew-ng-video.png) |
+| **Jupyter Notebook** | **Andrew Ng quiz** |
+| ![Machine Learning Specialization Decision Boundary lab in Jupyter Notebook](docs/screenshots/jupyter-notebook.png) | ![Classification with Logistic Regression quiz open in the study guide](docs/screenshots/andrew-ng-quiz.png) |
+
+Screenshots use sample progress. [See course search](docs/screenshots/search.png).
+
 ## Setup
 
 Full setup installs Jupyter and downloads the course library into `courses/`. Allow about **35 GB** of free space. Run setup again to resume an interrupted download.
@@ -48,18 +60,6 @@ On Windows, run `.\start-mlp.cmd -InstallShortcut` to add **MLP - Machine Learni
 Opening MLP from the shortcut starts the guide in your default browser and resumes the offline course download in the background. To study without starting a course download, run `.\start-mlp.cmd` on Windows or `python3 ml_learning_path.py` on Linux.
 
 Watch live download progress, speed, and estimated time remaining in **Settings → Data & server → Downloads**. Terminal downloads also display progress, and the shortcut keeps a log at `.course-downloads/shortcut-download.log`. To see newly downloaded lessons, use **Settings → Data & server → Stop server**, then open MLP from the shortcut again. Run the install command again if you move the project.
-
-## Screenshots
-
-![Week 1 of Advanced Learning Algorithms open in the course map](docs/screenshots/course-map.png)
-
-| MIT 6.S191 lecture | Andrew Ng lecture |
-| --- | --- |
-| ![MIT 6.S191 lecture in MLP’s built-in video player](docs/screenshots/video-player.png) | ![Andrew Ng’s Decision Boundary lecture in MLP’s built-in player](docs/screenshots/andrew-ng-video.png) |
-| **Jupyter Notebook** | **Andrew Ng quiz** |
-| ![Machine Learning Specialization Decision Boundary lab in Jupyter Notebook](docs/screenshots/jupyter-notebook.png) | ![Classification with Logistic Regression quiz open in the study guide](docs/screenshots/andrew-ng-quiz.png) |
-
-Screenshots use sample progress. [See course search](docs/screenshots/search.png).
 
 ## What’s inside
 
