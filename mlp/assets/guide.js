@@ -20,6 +20,7 @@ const playerFrame = byId('player-frame');
 const previewDialog = byId('markdown-viewer');
 const previewMarkdown = createMarkdownViewer(previewDialog, request);
 const playerComplete = byId('player-complete');
+const volumeBoostButton = byId('volume-boost');
 const chooser = byId('app-chooser');
 const about = byId('about');
 byId('about-toggle')?.addEventListener('click', () => about.showModal());
@@ -29,6 +30,7 @@ const kinds = {Video:['▶','Lecture'], Notebook:['◇','Lab'], Quiz:['?','Quiz'
 const programTitles = {ml:'Machine Learning Specialization', project:'Project checkpoint',
   dl:'Deep Learning Specialization', fast:'fast.ai', mit:'MIT 6.S191'};
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const volumeBoostGain = 2;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const syncAmbience = window.createAmbience?.(byId('ambient'), player);
 const universe = byId('scene-view') && window.createEclipse?.(byId('motion'), reducedMotion, syncAmbience);
@@ -391,6 +393,49 @@ function changePlaybackSpeed(direction) {
   showPlaybackFeedback(session, session.media.playbackRate + '× speed');
 }
 
+function updateVolumeBoostButton(boosted) {
+  if (!volumeBoostButton) return;
+  volumeBoostButton.setAttribute('aria-pressed', String(boosted));
+  volumeBoostButton.textContent = boosted ? 'Boost 2×' : 'Boost';
+}
+
+function toggleVolumeBoost() {
+  const session = watching;
+  if (!session) return;
+  const next = !session.boosted;
+  if (next && !session.audioGain) {
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) throw new Error('Web Audio unavailable');
+      const context = new Context();
+      const source = context.createMediaElementSource(session.media);
+      const gain = context.createGain();
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = -1;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+      source.connect(gain).connect(limiter).connect(context.destination);
+      session.audioContext = context;
+      session.audioGain = gain;
+    } catch {
+      showPlaybackFeedback(session, 'Volume boost unavailable');
+      return;
+    }
+  }
+  session.boosted = next;
+  if (session.audioContext?.state === 'suspended') {
+    session.audioContext.resume().catch(() => {});
+  }
+  const target = next ? volumeBoostGain : 1;
+  if (session.audioGain) {
+    session.audioGain.gain.setTargetAtTime(target, session.audioContext.currentTime, 0.02);
+  }
+  updateVolumeBoostButton(next);
+  showPlaybackFeedback(session, next ? 'Volume boost 2×' : 'Volume boost off');
+}
+
 function updatePlayerCompletion() {
   const id = watching?.step?.id;
   playerComplete.hidden = !id || !canSave;
@@ -412,10 +457,11 @@ function play(link, title, step) {
   const hud = el('div', '', 'playback-feedback');
   hud.setAttribute('role', 'status');
   const session = {media, hud, step, key:link.resumeKey, visitKey:link.visitKey, file:link.file,
-                   saved, restored:false, pendingSeek:0, abort, controls:null,
-                   stopAmbient:sampleAmbient(media)};
+                   saved, restored:false, pendingSeek:0, abort, controls:null, boosted:false,
+                   audioContext:null, audioGain:null, stopAmbient:sampleAmbient(media)};
   watching = session;
   updatePlayerCompletion();
+  updateVolumeBoostButton(false);
   byId('playback-rate').textContent = '1×';
 
   const playerContext = byId('player-context');
@@ -479,6 +525,7 @@ byId('seek-back').addEventListener('click', () => seekVideo(-10));
 byId('seek-forward').addEventListener('click', () => seekVideo(10));
 byId('speed-down').addEventListener('click', () => changePlaybackSpeed(-1));
 byId('speed-up').addEventListener('click', () => changePlaybackSpeed(1));
+volumeBoostButton?.addEventListener('click', toggleVolumeBoost);
 playerComplete.addEventListener('click', () => {
   const id = watching?.step?.id;
   if (id) setCompletion(id, !completed.has(id));
@@ -522,6 +569,8 @@ window.addEventListener('keydown', event => {
   } else if (key === 'm') {
     media.muted = !media.muted;
     showPlaybackFeedback(watching, media.muted ? 'Muted' : 'Sound on');
+  } else if (key === 'b') {
+    toggleVolumeBoost();
   } else if (key === 'arrowup' || key === 'arrowdown') {
     media.volume = Math.max(0, Math.min(1, media.volume + (key === 'arrowup' ? .1 : -.1)));
     showPlaybackFeedback(watching, 'Volume ' + Math.round(media.volume * 100) + '%');
@@ -553,6 +602,7 @@ function closePlayback() {
   clearTimeout(session.feedbackTimer);
   byId('player-celebration').replaceChildren();
   session.stopAmbient();
+  session.audioContext?.close().catch(() => {});
   saveVideo(session, true);
   session.abort.abort();
   session.media.pause();

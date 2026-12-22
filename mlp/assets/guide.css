@@ -599,7 +599,7 @@ a.progress-course-link:hover { background: var(--soft); color: var(--accent); }
 .player-actions { flex: 0 1 auto; flex-wrap: wrap; }
 .player-shortcuts, .player-rate { display: flex; align-items: center; justify-content: center; gap: .35rem; }
 .player-shortcuts {
-  padding: .5rem .65rem; gap: .65rem; color: var(--notice-ink);
+  flex-wrap: wrap; padding: .5rem .65rem; gap: .65rem; color: var(--notice-ink);
   border-top: 1px solid color-mix(in srgb, var(--notice-border) 45%, transparent);
 }
 .player-shortcuts button {
@@ -611,7 +611,9 @@ a.progress-course-link:hover { background: var(--soft); color: var(--accent); }
 .player-rate button { background: transparent; }
 .player-rate span { font-size: .85rem; }
 #playback-rate { text-align: center; min-width: 3.7ch; font-variant-numeric: tabular-nums; }
-#player-complete[aria-pressed="true"] { background: var(--player-accent); color: var(--header-start); }
+#player-complete[aria-pressed="true"],
+#volume-boost[aria-pressed="true"] { background: var(--player-accent); color: var(--header-start); }
+#volume-boost[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--player-accent) 88%, #fff); }
 .playback-feedback {
   position: absolute; z-index: 5; inset: 42% auto auto 50%; translate: -50% -50%;
   background: #081812ed; border: 1px solid #c5f2df66; border-radius: 999px;
