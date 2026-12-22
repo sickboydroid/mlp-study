@@ -1265,8 +1265,9 @@ async function renderProgress() {
     const signature = JSON.stringify([stats.days, stats.history, completed.size]);
     if (signature === historyData) return;
     historyData = signature;
-    const range = timeline.querySelector('select')?.value;
-    timeline.replaceChildren(createCompletionHistory(stats, completed.size, range));
+    const range = timeline.dataset.range || timeline.querySelector('select')?.value;
+    const offset = Number(timeline.dataset.offset) || 0;
+    timeline.replaceChildren(createCompletionHistory(stats, completed.size, range, offset));
   };
   await refreshHeaderActivity();
 }
