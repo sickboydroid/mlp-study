@@ -500,7 +500,10 @@ select option { background: var(--card); color: var(--ink); }
   font-variant-numeric: tabular-nums; text-align: right;
 }
 .completion-chart--month {
-  margin-top: .45rem; gap: clamp(2px, .45vw, .32rem);
+  margin-top: 1.2rem; gap: clamp(2px, .45vw, .32rem);
+}
+.completion-chart--month .completion-value {
+  font-size: clamp(.52rem, 1.2vw, .65rem); inset: auto -4px calc(100% + .14rem);
 }
 .completion-chart--month li { cursor: pointer; border-radius: 4px; }
 .completion-chart--month li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

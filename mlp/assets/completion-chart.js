@@ -37,26 +37,20 @@ function buildWindowDays(dayMap, endIso, count) {
   return result;
 }
 
-function buildYearMonths(dayMap, endIso, yearOffset = 0) {
-  const endDate = parseIsoDay(endIso);
-  const endYear = endDate.getFullYear() - yearOffset;
-  const endMonth = endDate.getMonth();
-  const monthTotals = new Map();
-  for (const [day, count] of dayMap.entries()) {
-    const key = day.slice(0, 7);
-    monthTotals.set(key, (monthTotals.get(key) || 0) + count);
+function buildYearWeeks(dayMap, endIso, yearOffset = 0) {
+  const weeksCount = 52;
+  const anchorEnd = addIsoDays(endIso, -yearOffset * weeksCount * 7);
+  const weeks = [];
+  for (let i = weeksCount - 1; i >= 0; i--) {
+    const weekEnd = addIsoDays(anchorEnd, -i * 7);
+    const weekStart = addIsoDays(weekEnd, -6);
+    let completed = 0;
+    for (let d = 0; d < 7; d++) {
+      completed += dayMap.get(addIsoDays(weekStart, d)) || 0;
+    }
+    weeks.push({day: weekStart, endDay: weekEnd, completed});
   }
-  const months = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(endYear, endMonth - i, 1, 12, 0, 0);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    months.push({
-      day: `${key}-01`,
-      monthKey: key,
-      completed: monthTotals.get(key) || 0,
-    });
-  }
-  return months;
+  return weeks;
 }
 
 function completionChart(days, isMonth) {
@@ -91,6 +85,7 @@ function completionChart(days, isMonth) {
       point.setAttribute('aria-label', summary);
       bar.style.setProperty('--value', (count / highest) * 100 + '%');
       bar.toggleAttribute('data-empty', !count);
+      if (count) bar.append(el('span', count.toLocaleString(), 'completion-value'));
       column.append(bar);
       if (!monthTickIndices.has(index)) caption.classList.add('sr-only');
       else if (!mobileTickIndices.has(index)) caption.classList.add('hide-narrow');
@@ -175,7 +170,7 @@ function niceMax(rawMax) {
   return Math.ceil(step * magnitude);
 }
 
-function completionLineChart(months) {
+function completionLineChart(weeks) {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}) => {
     const node = document.createElementNS(SVG_NS, tag);
@@ -193,7 +188,7 @@ function completionLineChart(months) {
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const rawMax = Math.max(0, ...months.map(m => m.completed));
+  const rawMax = Math.max(0, ...weeks.map(w => w.completed));
   const yMax = niceMax(rawMax);
   const yTicks = [0, Math.round(yMax / 2), yMax];
 
@@ -201,7 +196,7 @@ function completionLineChart(months) {
     viewBox: `0 0 ${width} ${height}`,
     class: 'completion-line-svg',
     role: 'img',
-    'aria-label': 'Items learned per month over the year',
+    'aria-label': 'Items learned per week over the year',
   });
 
   const gradId = 'line-area-grad-' + Math.random().toString(36).slice(2, 8);
@@ -230,10 +225,10 @@ function completionLineChart(months) {
     svg.append(label);
   }
 
-  const points = months.map((m, i) => {
-    const x = pad.left + (months.length === 1 ? plotW / 2 : (i / (months.length - 1)) * plotW);
-    const y = pad.top + plotH - (m.completed / yMax) * plotH;
-    return {...m, x, y, index: i};
+  const points = weeks.map((w, i) => {
+    const x = pad.left + (weeks.length === 1 ? plotW / 2 : (i / (weeks.length - 1)) * plotW);
+    const y = pad.top + plotH - (w.completed / yMax) * plotH;
+    return {...w, x, y, index: i};
   });
 
   const lineD = monotonePath(points);
@@ -253,7 +248,7 @@ function completionLineChart(months) {
   svg.append(areaPath, crosshair, strokePath);
 
   const monthFmt = new Intl.DateTimeFormat(undefined, {month: 'short'});
-  const fullMonthFmt = new Intl.DateTimeFormat(undefined, {month: 'short', year: 'numeric'});
+  const weekRangeFmt = new Intl.DateTimeFormat(undefined, {month: 'short', day: 'numeric'});
 
   const dotsGroup = svgEl('g');
   const labelsGroup = svgEl('g');
@@ -264,15 +259,15 @@ function completionLineChart(months) {
     crosshair.style.opacity = '1';
     for (const node of dotsGroup.querySelectorAll('.line-dot')) node.classList.remove('is-active');
     dot.classList.add('is-active');
-    const dateLabel = fullMonthFmt.format(parseIsoDay(pt.day));
+    const rangeLabel = weekRangeFmt.formatRange(parseIsoDay(pt.day), parseIsoDay(pt.endDay));
     tooltip.replaceChildren(
       el('strong', pt.completed.toLocaleString()),
-      el('span', ` completed · ${dateLabel}`)
+      el('span', ` completed · ${rangeLabel}`)
     );
     tooltip.hidden = false;
     const pctX = (pt.x / width) * 100;
     const pctY = (pt.y / height) * 100;
-    tooltip.style.left = `${Math.min(84, Math.max(16, pctX))}%`;
+    tooltip.style.left = `${Math.min(82, Math.max(18, pctX))}%`;
     tooltip.style.top = `${Math.max(10, pctY - 12)}%`;
   };
 
@@ -282,27 +277,33 @@ function completionLineChart(months) {
     tooltip.hidden = true;
   };
 
+  let lastLabeledMonth = '';
+  let lastLabelX = -999;
   points.forEach((pt, idx) => {
-    const d = parseIsoDay(pt.day);
-    const shortLabel = monthFmt.format(d);
-    const xLabel = svgEl('text', {
-      x: pt.x, y: height - 8,
-      'text-anchor': 'middle',
-      class: idx % 2 === 1 && idx !== points.length - 1 ? 'line-axis-label hide-narrow' : 'line-axis-label',
-    });
-    xLabel.textContent = shortLabel;
-    labelsGroup.append(xLabel);
+    const d = parseIsoDay(pt.endDay);
+    const monthKey = `${d.getFullYear()}-${d.getMonth()}`;
+    if (monthKey !== lastLabeledMonth && pt.x - lastLabelX >= 36) {
+      lastLabeledMonth = monthKey;
+      lastLabelX = pt.x;
+      const xLabel = svgEl('text', {
+        x: pt.x, y: height - 8,
+        'text-anchor': 'middle',
+        class: idx % 2 === 1 ? 'line-axis-label hide-narrow' : 'line-axis-label',
+      });
+      xLabel.textContent = monthFmt.format(d);
+      labelsGroup.append(xLabel);
+    }
 
     const dot = svgEl('circle', {
-      cx: pt.x, cy: pt.y, r: pt.completed > 0 ? 4 : 2.5,
+      cx: pt.x, cy: pt.y, r: pt.completed > 0 ? 2.6 : 1.5,
       class: pt.completed > 0 ? 'line-dot' : 'line-dot is-zero',
     });
     const hit = svgEl('circle', {
-      cx: pt.x, cy: pt.y, r: 15,
+      cx: pt.x, cy: pt.y, r: 9,
       class: 'line-hit',
       tabindex: '0',
       role: 'button',
-      'aria-label': `${fullMonthFmt.format(d)}: ${pt.completed.toLocaleString()} completed`,
+      'aria-label': `${weekRangeFmt.formatRange(parseIsoDay(pt.day), d)}: ${pt.completed.toLocaleString()} completed`,
     });
     hit.addEventListener('mouseenter', () => activate(pt, dot));
     hit.addEventListener('focus', () => activate(pt, dot));
@@ -536,20 +537,20 @@ function createCompletionHistory(stats, totalItems, selected = '7', initialOffse
     timeline.dataset.offset = String(offset);
 
     if (currentRange === 'year') {
-      const months = buildYearMonths(dayMap, latestIso, offset);
-      const datedSum = months.reduce((sum, m) => sum + m.completed, 0);
+      const weeks = buildYearWeeks(dayMap, latestIso, offset);
+      const datedSum = weeks.reduce((sum, w) => sum + w.completed, 0);
       value.textContent = (offset === 0 ? Math.max(datedSum, totalItems) : datedSum).toLocaleString();
-      const firstMonth = parseIsoDay(months[0].day);
-      const lastMonth = parseIsoDay(months[months.length - 1].day);
-      periodLabel.textContent = monthRangeFmt.formatRange(firstMonth, lastMonth);
+      const firstDay = parseIsoDay(weeks[0].day);
+      const lastDay = parseIsoDay(weeks[weeks.length - 1].endDay);
+      periodLabel.textContent = monthRangeFmt.formatRange(firstDay, lastDay);
       prevBtn.setAttribute('aria-label', 'Previous year');
       nextBtn.setAttribute('aria-label', 'Next year');
       prevBtn.title = 'Previous year';
       nextBtn.title = 'Next year';
-      prevBtn.disabled = months[0].day.slice(0, 7) <= earliestIso.slice(0, 7);
+      prevBtn.disabled = weeks[0].day <= earliestIso;
       nextBtn.disabled = offset === 0;
 
-      plot.replaceChildren(completionLineChart(months));
+      plot.replaceChildren(completionLineChart(weeks));
       const allDatedSum = [...dayMap.values()].reduce((s, c) => s + c, 0);
       const older = totalItems - allDatedSum;
       undated.hidden = offset !== 0 || older <= 0;
