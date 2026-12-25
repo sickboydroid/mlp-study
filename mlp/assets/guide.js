@@ -396,7 +396,8 @@ function changePlaybackSpeed(direction) {
 function updateVolumeBoostButton(boosted) {
   if (!volumeBoostButton) return;
   volumeBoostButton.setAttribute('aria-pressed', String(boosted));
-  volumeBoostButton.textContent = boosted ? 'Boost 2×' : 'Boost';
+  const label = volumeBoostButton.querySelector('.player-boost-label') || volumeBoostButton;
+  label.textContent = boosted ? 'Boost 2×' : 'Boost';
 }
 
 function toggleVolumeBoost() {
@@ -946,7 +947,9 @@ function studyRow(item, week) {
   symbol.setAttribute('aria-hidden', 'true');
   badge.append(symbol, ' ' + kind);
   title.append(badge, el('span', item.title, 'title'));
-  if (item.optional || week.section.tier === 'optional') title.append(el('span', 'Optional', 'tag'));
+  if (week.section.program !== 'mit' && (item.optional || week.section.tier === 'optional')) {
+    title.append(el('span', 'Optional', 'tag'));
+  }
   if (item.kind === 'Online lab') title.append(el('span', 'On Coursera', 'tag'));
   if (item.note) title.append(el('span', item.note, 'item-note'));
   const videoKey = item.links.find(link => link.action === 'play')?.resumeKey;
