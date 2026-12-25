@@ -20,7 +20,7 @@ const playerFrame = byId('player-frame');
 const previewDialog = byId('markdown-viewer');
 const previewMarkdown = createMarkdownViewer(previewDialog, request);
 const playerComplete = byId('player-complete');
-const volumeBoostButton = byId('volume-boost');
+const playerNext = byId('player-next');
 const chooser = byId('app-chooser');
 const about = byId('about');
 byId('about-toggle')?.addEventListener('click', () => about.showModal());
@@ -393,11 +393,122 @@ function changePlaybackSpeed(direction) {
   showPlaybackFeedback(session, session.media.playbackRate + '× speed');
 }
 
-function updateVolumeBoostButton(boosted) {
-  if (!volumeBoostButton) return;
-  volumeBoostButton.setAttribute('aria-pressed', String(boosted));
-  const label = volumeBoostButton.querySelector('.player-boost-label') || volumeBoostButton;
-  label.textContent = boosted ? 'Boost 2×' : 'Boost';
+function playerSvg(paths) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function updateVolumeBoostButton(boosted, session = watching) {
+  const buttonEl = session?.boostButton;
+  if (!buttonEl) return;
+  buttonEl.setAttribute('aria-pressed', String(boosted));
+  const label = buttonEl.querySelector('.player-boost-label') || buttonEl;
+  label.textContent = boosted ? '2×' : 'Boost';
+}
+
+function findNextStep(currentStep) {
+  if (!currentStep?.id) return;
+  const current = studySteps.get(currentStep.id);
+  if (!current) return;
+  const all = [...studySteps.values()];
+  const index = all.indexOf(current);
+  return index >= 0 ? all[index + 1] : undefined;
+}
+
+function updatePlayerNext() {
+  if (!playerNext) return;
+  const next = findNextStep(watching?.step);
+  playerNext.hidden = !next;
+  if (!next) return;
+  const hasVideo = next.item.links.some(link => link.action === 'play');
+  const label = (hasVideo ? 'Next video: ' : 'Next: ') + next.item.title;
+  playerNext.title = label + ' (Shift+N)';
+  playerNext.setAttribute('aria-label', label);
+}
+
+function goToNextStep() {
+  const next = findNextStep(watching?.step);
+  if (!next) return;
+  const videoLink = next.item.links.find(link => link.action === 'play');
+  if (videoLink) {
+    play(videoLink, next.item.title, next.item);
+    navigate(lessonPath(next));
+  } else {
+    player.close();
+    navigate(lessonPath(next));
+  }
+}
+
+function mountPlayerControls(session, plyrRoot) {
+  const bar = plyrRoot?.querySelector('.plyr__controls');
+  if (!bar) return;
+
+  const controlButton = (title, ariaLabel, keys, className, onClick) => {
+    const btn = el('button', undefined, 'plyr__controls__item plyr__control ' + className);
+    btn.type = 'button';
+    btn.title = title;
+    btn.setAttribute('aria-label', ariaLabel);
+    if (keys) btn.setAttribute('aria-keyshortcuts', keys);
+    btn.addEventListener('click', onClick);
+    return btn;
+  };
+
+  const seekBack = controlButton('Rewind 10s (← or J)', 'Rewind 10 seconds', 'ArrowLeft J', 'player-seek', () => seekVideo(-10));
+  seekBack.append(playerSvg(['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5']), el('span', '10'));
+
+  const seekForward = controlButton('Skip ahead 10s (→ or L)', 'Skip ahead 10 seconds', 'ArrowRight L', 'player-seek', () => seekVideo(10));
+  seekForward.append(playerSvg(['M21 12a9 9 0 1 1-3-6.7L21 8', 'M21 3v5h-5']), el('span', '10'));
+
+  const rateGroup = el('div', undefined, 'plyr__controls__item player-rate');
+  rateGroup.setAttribute('role', 'group');
+  rateGroup.setAttribute('aria-label', 'Playback speed');
+  const speedDown = el('button', undefined, 'plyr__control');
+  speedDown.type = 'button';
+  speedDown.title = 'Slower (Shift+,)';
+  speedDown.setAttribute('aria-label', 'Slower');
+  speedDown.setAttribute('aria-keyshortcuts', 'Shift+,');
+  speedDown.append(playerSvg(['M5 12h14']));
+  speedDown.addEventListener('click', () => changePlaybackSpeed(-1));
+  const rateLabel = el('span', '1×', 'playback-rate');
+  rateLabel.setAttribute('aria-label', 'Current playback speed');
+  const speedUp = el('button', undefined, 'plyr__control');
+  speedUp.type = 'button';
+  speedUp.title = 'Faster (Shift+.)';
+  speedUp.setAttribute('aria-label', 'Faster');
+  speedUp.setAttribute('aria-keyshortcuts', 'Shift+.');
+  speedUp.append(playerSvg(['M12 5v14M5 12h14']));
+  speedUp.addEventListener('click', () => changePlaybackSpeed(1));
+  rateGroup.append(speedDown, rateLabel, speedUp);
+
+  const boostButton = controlButton('Volume boost (B)', 'Volume boost', 'B', 'player-boost', toggleVolumeBoost);
+  boostButton.setAttribute('aria-pressed', 'false');
+  boostButton.append(
+    playerSvg(['M11 5 6 9H3v6h3l5 4Z', 'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13']),
+    el('span', 'Boost', 'player-boost-label')
+  );
+
+  const playButton = bar.querySelector('[data-plyr="play"]');
+  if (playButton) playButton.after(seekBack, seekForward);
+  else bar.prepend(seekBack, seekForward);
+
+  const rightAnchor = bar.querySelector('[data-plyr="captions"]') ||
+    bar.querySelector('.plyr__menu') ||
+    bar.querySelector('[data-plyr="pip"]') ||
+    bar.querySelector('[data-plyr="fullscreen"]');
+  if (rightAnchor) rightAnchor.before(rateGroup, boostButton);
+  else bar.append(rateGroup, boostButton);
+
+  session.rateLabel = rateLabel;
+  session.boostButton = boostButton;
+  updateVolumeBoostButton(session.boosted, session);
 }
 
 function toggleVolumeBoost() {
@@ -459,11 +570,11 @@ function play(link, title, step) {
   hud.setAttribute('role', 'status');
   const session = {media, hud, step, key:link.resumeKey, visitKey:link.visitKey, file:link.file,
                    saved, restored:false, pendingSeek:0, abort, controls:null, boosted:false,
+                   rateLabel:null, boostButton:null,
                    audioContext:null, audioGain:null, stopAmbient:sampleAmbient(media)};
   watching = session;
   updatePlayerCompletion();
-  updateVolumeBoostButton(false);
-  byId('playback-rate').textContent = '1×';
+  updatePlayerNext();
 
   const playerContext = byId('player-context');
   byId('playing').textContent = title;
@@ -489,7 +600,7 @@ function play(link, title, step) {
   media.addEventListener('timeupdate', () => saveVideo(session), options);
   media.addEventListener('ratechange', () => {
     const rate = media.playbackRate + '×';
-    byId('playback-rate').textContent = rate;
+    if (session.rateLabel) session.rateLabel.textContent = rate;
     showPlaybackFeedback(session, rate + ' speed');
   }, options);
   for (const event of ['pause', 'seeked', 'ended']) {
@@ -502,7 +613,7 @@ function play(link, title, step) {
   }, options);
   playerFrame.replaceChildren(media);
   media.src = 'file/' + link.file;
-  player.showModal();
+  if (!player.open) player.showModal();
   playerFrame.focus({preventScroll:true});
   if (window.Plyr) {
     try {
@@ -517,28 +628,17 @@ function play(link, title, step) {
       media.controls = true;
     }
   }
-  (media.closest('.plyr') || playerFrame).append(hud);
+  const plyrRoot = media.closest('.plyr');
+  if (plyrRoot) mountPlayerControls(session, plyrRoot);
+  (plyrRoot || playerFrame).append(hud);
   recordVisit(link.parentVisitKey || link.visitKey);
   media.play().catch(() => {});
 }
 
-byId('seek-back').addEventListener('click', () => seekVideo(-10));
-byId('seek-forward').addEventListener('click', () => seekVideo(10));
-byId('speed-down').addEventListener('click', () => changePlaybackSpeed(-1));
-byId('speed-up').addEventListener('click', () => changePlaybackSpeed(1));
-volumeBoostButton?.addEventListener('click', toggleVolumeBoost);
+playerNext?.addEventListener('click', goToNextStep);
 playerComplete.addEventListener('click', () => {
   const id = watching?.step?.id;
   if (id) setCompletion(id, !completed.has(id));
-});
-
-byId('player-vlc').addEventListener('click', event => {
-  if (!watching) return;
-  const session = watching;
-  whileOpening(event.currentTarget, async () => {
-    session.media.pause();
-    if (await openLocal('open/' + session.file + '/vlc')) recordVisit(session.visitKey);
-  });
 });
 
 window.addEventListener('keydown', event => {
@@ -570,6 +670,8 @@ window.addEventListener('keydown', event => {
   } else if (key === 'm') {
     media.muted = !media.muted;
     showPlaybackFeedback(watching, media.muted ? 'Muted' : 'Sound on');
+  } else if (key === 'n' && event.shiftKey) {
+    goToNextStep();
   } else if (key === 'b') {
     toggleVolumeBoost();
   } else if (key === 'arrowup' || key === 'arrowdown') {
