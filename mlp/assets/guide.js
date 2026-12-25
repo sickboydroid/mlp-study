@@ -461,12 +461,6 @@ function mountPlayerControls(session, plyrRoot) {
     return btn;
   };
 
-  const seekBack = controlButton('Rewind 10s (← or J)', 'Rewind 10 seconds', 'ArrowLeft J', 'player-seek', () => seekVideo(-10));
-  seekBack.append(playerSvg(['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5']), el('span', '10'));
-
-  const seekForward = controlButton('Skip ahead 10s (→ or L)', 'Skip ahead 10 seconds', 'ArrowRight L', 'player-seek', () => seekVideo(10));
-  seekForward.append(playerSvg(['M21 12a9 9 0 1 1-3-6.7L21 8', 'M21 3v5h-5']), el('span', '10'));
-
   const rateGroup = el('div', undefined, 'plyr__controls__item player-rate');
   rateGroup.setAttribute('role', 'group');
   rateGroup.setAttribute('aria-label', 'Playback speed');
@@ -494,10 +488,6 @@ function mountPlayerControls(session, plyrRoot) {
     playerSvg(['M11 5 6 9H3v6h3l5 4Z', 'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13']),
     el('span', 'Boost', 'player-boost-label')
   );
-
-  const playButton = bar.querySelector('[data-plyr="play"]');
-  if (playButton) playButton.after(seekBack, seekForward);
-  else bar.prepend(seekBack, seekForward);
 
   const rightAnchor = bar.querySelector('[data-plyr="captions"]') ||
     bar.querySelector('.plyr__menu') ||

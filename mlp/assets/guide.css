@@ -468,14 +468,12 @@ select option { background: var(--card); color: var(--ink); }
   width: 1.08rem; height: 1.08rem;
   fill: none; stroke: currentColor; stroke-width: 1.9;
 }
-#player .plyr__controls .player-seek,
 #player .plyr__controls .player-boost {
   display: inline-flex; align-items: center; gap: .26rem;
   width: auto; padding: .36rem .46rem;
   font-size: .74rem; font-weight: 600; line-height: 1;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-#player .plyr__controls .player-seek .icon,
 #player .plyr__controls .player-boost .icon {
   width: .96rem; height: .96rem;
 }
