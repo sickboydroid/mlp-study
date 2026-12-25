@@ -460,6 +460,7 @@ select option { background: var(--card); color: var(--ink); }
   flex-wrap: wrap; align-items: center;
   padding: 2.6rem .8rem .58rem; gap: .18rem .22rem;
 }
+#player .plyr__controls .plyr__controls__item:first-child { margin-right: 0; }
 #player .plyr__progress__container {
   order: -1; flex: 1 0 100%; padding: 0; margin: 0 0 .34rem;
 }
